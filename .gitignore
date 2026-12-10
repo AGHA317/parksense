@@ -1,0 +1,14 @@
+# Java build output
+java-app/out/
+java-app/target/
+*.class
+
+# Arduino / Wokwi build output (rebuild with arduino-cli)
+arduino/parksense/build/
+
+# IDE files
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
