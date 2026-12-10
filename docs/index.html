@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ParkSense - Java Swing + Arduino parking assistant</title>
+<meta name="description" content="Course paper report: a Java Swing desktop app that controls an Arduino ultrasonic parking assistant over USB serial.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --concrete: #E9EBEE;
+    --surface: #FFFFFF;
+    --asphalt: #23272E;
+    --muted: #55606E;
+    --line: #D3D8DE;
+    --sign: #1F4FA3;
+    --sign-dark: #173C7D;
+    --go: #2E8B57;
+    --slow: #F2B705;
+    --stop: #C8312B;
+    --code-bg: #F3F5F7;
+    --measure: 720px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  body {
+    margin: 0;
+    background: var(--concrete);
+    color: var(--asphalt);
+    font: 400 17px/1.6 "Barlow", system-ui, sans-serif;
+  }
+  a { color: var(--sign); text-underline-offset: 3px; }
+  a:focus-visible, button:focus-visible { outline: 3px solid var(--slow); outline-offset: 2px; }
+  img { max-width: 100%; height: auto; display: block; }
+
+  /* ---------- header: the parking sign ---------- */
+  .sign {
+    background: var(--sign);
+    color: #fff;
+    padding: 56px 20px 40px;
+  }
+  .sign-inner { max-width: 1120px; margin: 0 auto; }
+  .sign h1 {
+    font: 700 clamp(56px, 11vw, 120px)/0.9 "Barlow Condensed", sans-serif;
+    letter-spacing: -0.01em;
+    margin: 0;
+  }
+  .sign .lede {
+    font-size: clamp(18px, 2.2vw, 22px);
+    max-width: 40ch;
+    margin: 18px 0 0;
+    color: #E3EAF7;
+  }
+  .meta { margin: 22px 0 0; font-size: 15px; color: #C4D2EC; }
+  .meta a { color: #fff; }
+
+  /* the one bold element: a distance gauge painted like a parking bay */
+  .gauge { margin-top: 44px; max-width: 760px; }
+  .gauge-track {
+    position: relative;
+    height: 64px;
+    border-radius: 6px;
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: 20fr 30fr 100fr;   /* 0-20 danger, 20-50 caution, 50-150 safe */
+  }
+  .gauge-track span { display: block; }
+  .z-danger { background: var(--stop); }
+  .z-caution { background: var(--slow); }
+  .z-safe { background: var(--go); }
+  .gauge-track::after {          /* painted bay lines every 10 cm */
+    content: "";
+    position: absolute; inset: 0;
+    background: repeating-linear-gradient(90deg, rgba(255,255,255,.35) 0 2px, transparent 2px calc(100% / 15));
+    pointer-events: none;
+  }
+  .car {
+    position: absolute;
+    top: 50%;
+    left: var(--pos, 22.7%);
+    transform: translate(-50%, -50%);
+    width: 26px; height: 44px;
+    background: #fff;
+    border: 3px solid var(--asphalt);
+    border-radius: 8px 8px 5px 5px;
+    z-index: 1;
+  }
+  .gauge-scale {
+    position: relative;
+    height: 20px;
+    font: 500 13px "IBM Plex Mono", monospace;
+    color: #C4D2EC;
+    margin-top: 6px;
+  }
+  .gauge-scale span { position: absolute; left: var(--at); transform: translateX(-50%); white-space: nowrap; }
+  .gauge-scale span:first-child { transform: none; }
+  .gauge-scale span:last-child { transform: translateX(-100%); }
+  .gauge-readout {
+    margin-top: 14px;
+    font: 600 22px "Barlow Condensed", sans-serif;
+  }
+  .gauge-readout b { font-size: 34px; }
+  @media (prefers-reduced-motion: no-preference) {
+    .car { animation: park 3.2s cubic-bezier(.25,.8,.3,1) .4s both; }
+    @keyframes park { from { left: 96%; } to { left: var(--pos, 22.7%); } }
+  }
+
+  /* ---------- layout ---------- */
+  .page {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 40px 20px 80px;
+    display: grid;
+    grid-template-columns: 200px minmax(0, 1fr);
+    gap: 48px;
+  }
+  nav.toc { position: sticky; top: 24px; align-self: start; font-size: 15px; }
+  nav.toc ol { list-style: none; margin: 0; padding: 0; counter-reset: bay; }
+  nav.toc li { counter-increment: bay; margin: 0 0 6px; }
+  nav.toc a {
+    display: flex; gap: 10px; align-items: baseline;
+    color: var(--asphalt); text-decoration: none; padding: 2px 0;
+  }
+  nav.toc a::before {
+    content: counter(bay);
+    font: 700 15px "Barlow Condensed", sans-serif;
+    color: var(--sign);
+    min-width: 1.2em;
+  }
+  nav.toc a:hover { color: var(--sign); }
+  @media (max-width: 860px) {
+    .page { grid-template-columns: 1fr; gap: 24px; }
+    nav.toc { position: static; background: var(--surface); padding: 16px 18px; border-radius: 6px; }
+  }
+
+  main section { max-width: var(--measure); margin: 0 0 64px; scroll-margin-top: 20px; }
+  main section.wide { max-width: none; }
+  main section.wide > :not(figure):not(.shots):not(.table-wrap) { max-width: var(--measure); }
+  h2 {
+    font: 700 40px/1.05 "Barlow Condensed", sans-serif;
+    margin: 0 0 18px;
+    display: flex; gap: 14px; align-items: center;
+  }
+  h2 .bay {               /* section number styled as a painted bay number */
+    flex: none;
+    width: 44px; height: 44px;
+    display: grid; place-items: center;
+    background: var(--sign); color: #fff;
+    border-radius: 6px;
+    font-size: 26px;
+  }
+  h3 { font: 700 24px/1.2 "Barlow Condensed", sans-serif; margin: 32px 0 8px; }
+  p { margin: 0 0 14px; }
+  ul, ol { padding-left: 1.2em; margin: 0 0 14px; }
+  li { margin: 0 0 4px; }
+  code, kbd, pre { font-family: "IBM Plex Mono", monospace; font-size: 0.86em; }
+  code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+  pre {
+    background: var(--asphalt); color: #E7EAEE;
+    padding: 18px 20px; border-radius: 6px; overflow-x: auto; line-height: 1.55;
+  }
+  pre .in { color: #8FD3A8; }
+  pre .out { color: #9DBBF5; }
+  pre .err { color: #F49A92; }
+  pre .note { color: #8C96A3; }
+
+  .table-wrap { overflow-x: auto; margin: 0 0 18px; }
+  table { border-collapse: collapse; width: 100%; background: var(--surface); font-size: 15px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 600; background: #F6F7F9; }
+  td code { white-space: nowrap; }
+
+  figure { margin: 22px 0 26px; }
+  figure img { border-radius: 6px; border: 1px solid var(--line); background: var(--surface); }
+  figcaption { font-size: 14px; color: var(--muted); margin-top: 8px; max-width: var(--measure); }
+  .shots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+  .shots figure { margin: 0; }
+  @media (max-width: 700px) { .shots { grid-template-columns: 1fr; } }
+
+  .callout {
+    border-left: 6px solid var(--slow);
+    background: var(--surface);
+    padding: 14px 18px;
+    border-radius: 0 6px 6px 0;
+    margin: 0 0 18px;
+  }
+  .zone-dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
+
+  footer { border-top: 1px solid var(--line); padding: 24px 20px 40px; font-size: 14px; color: var(--muted); }
+  footer div { max-width: 1120px; margin: 0 auto; }
+</style>
+</head>
+<body>
+
+<header class="sign">
+  <div class="sign-inner">
+    <h1>ParkSense</h1>
+    <p class="lede">A parking assistant that measures the gap to the wall with ultrasound and warns the driver with a traffic light and a buzzer. A Java Swing app on the PC watches and controls it over USB serial.</p>
+    <p class="meta">Course paper, Course projects 2: Java. Author: Abdulmalik Agha. December 2026.
+      Source code: <a href="https://github.com/AGHA317/parksense">github.com/AGHA317/parksense</a></p>
+
+    <div class="gauge" aria-label="Example reading: 34 cm, caution zone">
+      <div class="gauge-track" style="--pos: 22.7%">
+        <span class="z-danger"></span><span class="z-caution"></span><span class="z-safe"></span>
+        <div class="car" aria-hidden="true"></div>
+      </div>
+      <div class="gauge-scale" aria-hidden="true"><span style="--at:0%">wall</span><span style="--at:13.33%">20</span><span style="--at:33.33%">50</span><span style="--at:66.67%">100</span><span style="--at:100%">150 cm</span></div>
+      <p class="gauge-readout"><b>34 cm</b>, caution: yellow light, beeping about every 0.4 s</p>
+    </div>
+  </div>
+</header>
+
+<div class="page">
+  <nav class="toc" aria-label="Report sections">
+    <ol>
+      <li><a href="#title">Project title</a></li>
+      <li><a href="#overview">Overview</a></li>
+      <li><a href="#components">Components</a></li>
+      <li><a href="#wiring">Wiring</a></li>
+      <li><a href="#gui">Java GUI</a></li>
+      <li><a href="#protocol">Serial protocol</a></li>
+      <li><a href="#implementation">Implementation</a></li>
+      <li><a href="#results">Results</a></li>
+      <li><a href="#reflection">Reflection</a></li>
+    </ol>
+  </nav>
+
+  <main>
+    <section id="title">
+      <h2><span class="bay">1</span>ParkSense: ultrasonic parking assistant</h2>
+      <p>Java Swing desktop GUI &harr; Arduino Uno over USB serial. The Arduino measures distance, drives a traffic light and a buzzer, and reports everything to the GUI. The GUI shows live data and can take manual control.</p>
+    </section>
+
+    <section id="overview">
+      <h2><span class="bay">2</span>Overview</h2>
+      <p>Garage parking is guesswork: the driver cannot see how much space is left in front of the bumper. ParkSense puts an HC-SR04 ultrasonic sensor on the wall and turns the distance into signals a driver understands at a glance.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Distance</th><th>Zone</th><th>Light</th><th>Buzzer</th></tr></thead>
+          <tbody>
+            <tr><td>50 cm or more</td><td><span class="zone-dot" style="background:var(--go)"></span>Safe</td><td>green</td><td>silent</td></tr>
+            <tr><td>20 to 50 cm</td><td><span class="zone-dot" style="background:var(--slow)"></span>Caution</td><td>yellow</td><td>beeps, faster as you get closer</td></tr>
+            <tr><td>under 20 cm</td><td><span class="zone-dot" style="background:var(--stop)"></span>Danger</td><td>red</td><td>continuous tone</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>The Java application on the PC:</p>
+      <ul>
+        <li>shows the live distance, zone, light and buzzer state, and a 30-second distance chart;</li>
+        <li>switches between <strong>AUTO</strong> (sensor drives the outputs) and <strong>MANUAL</strong> (the user drives them);</li>
+        <li>changes the caution and danger distances while the system runs;</li>
+        <li>mutes the buzzer, runs a one-click demo scenario, and logs every message.</li>
+      </ul>
+    </section>
+
+    <section id="components" class="wide">
+      <h2><span class="bay">3</span>Components</h2>
+      <p>All parts come from the 5-101 robotics lab inventory. Product codes are the Keyestudio ones listed there.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Part (name in the inventory)</th><th>Code</th><th>Box</th><th>Qty</th><th>Role</th></tr></thead>
+          <tbody>
+            <tr><td>UNO R3 Board</td><td>KS0001</td><td>0</td><td>1</td><td>Reads the sensor, drives the outputs, talks to Java over USB serial</td></tr>
+            <tr><td>HC-SR04 Ultrasonic</td><td>KS0328</td><td>3 B</td><td>1</td><td>Input: distance 2 to 400 cm</td></tr>
+            <tr><td>Traffic Light Module (R/Y/G, resistors on board)</td><td>KS6008</td><td>1 A</td><td>1</td><td>Output: zone shown as a colour</td></tr>
+            <tr><td>Passive Buzzer Alarm Module</td><td>KS0019</td><td>3 A</td><td>1</td><td>Output: beep rate tells how close the car is</td></tr>
+            <tr><td>USB A-B cable, jumper wires (F-M)</td><td>–</td><td>lab stock</td><td>1 + 10</td><td>Power, data, connections</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Software: Arduino IDE or arduino-cli (sketch), JDK 17 (Java app), jSerialComm 2.11 (serial port library), the free wokwi.com website (simulation, no account).</p>
+    </section>
+
+    <section id="wiring" class="wide">
+      <h2><span class="bay">4</span>Wiring</h2>
+      <figure>
+        <img src="images/wiring-diagram.svg" alt="Wiring diagram: D5, D6, D7 to the traffic light G, Y, R; D8 to the buzzer signal; D9 to sensor TRIG; D10 to sensor ECHO; 5V and GND shared by all modules." width="700" height="470">
+        <figcaption>Every signal wire is a straight run to one Arduino pin. The modules share the 5V and GND rails.</figcaption>
+      </figure>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Arduino pin</th><th>Connects to</th><th>Why this pin</th></tr></thead>
+          <tbody>
+            <tr><td><code>D9</code></td><td>HC-SR04 TRIG</td><td>10 µs trigger pulse (output)</td></tr>
+            <tr><td><code>D10</code></td><td>HC-SR04 ECHO</td><td>echo pulse width measured with <code>pulseIn()</code></td></tr>
+            <tr><td><code>D5</code> / <code>D6</code> / <code>D7</code></td><td>Traffic light G / Y / R</td><td>plain digital outputs</td></tr>
+            <tr><td><code>D8</code></td><td>Buzzer S</td><td><code>tone()</code> drives the passive buzzer at 2 kHz</td></tr>
+            <tr><td><code>5V</code>, <code>GND</code></td><td>VCC and GND of every module</td><td>all modules run on 5 V</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <figure>
+        <img src="images/wokwi-danger.png" alt="Wokwi simulation of the circuit: red LED lit, buzzer on, serial monitor showing ZONE:DANGER, LIGHT:RED, BUZZER:ON and DIST:13." width="400" height="440" style="max-width:400px">
+        <figcaption>The circuit running in Wokwi with the obstacle at 14 cm: red light, buzzer on, and the serial monitor shows <code>ZONE:DANGER</code>, <code>LIGHT:RED</code>, <code>BUZZER:ON</code>. In the simulation the KS6008 module is three LEDs with 220&nbsp;Ω resistors. <em>Replace or add a photo of the physical build here if one is made.</em></figcaption>
+      </figure>
+    </section>
+
+    <section id="gui" class="wide">
+      <h2><span class="bay">5</span>Java GUI</h2>
+      <p>The window has four areas. The connection bar connects to the <strong>simulation on wokwi.com</strong> (through a small bridge, see below), to a <strong>USB serial port</strong> for the real board, or to a <strong>built-in simulator</strong> for testing without any board. <em>Live</em> shows the traffic light, distance, zone and chart. <em>Controls</em> sends commands. The <em>serial log</em> shows every message, colour-coded, and accepts raw commands.</p>
+      <div class="shots">
+        <figure>
+          <img src="screenshots/gui-auto-caution.png" alt="ParkSense window in AUTO mode at 34 cm: yellow light, caution badge, buzzer on, distance chart falling into the amber band." width="1226" height="783" loading="lazy">
+          <figcaption>AUTO mode, car approaching: 34 cm, caution, buzzer beeping.</figcaption>
+        </figure>
+        <figure>
+          <img src="screenshots/gui-auto-danger.png" alt="ParkSense window at 11 cm: red light and DANGER - STOP badge." width="1226" height="783" loading="lazy">
+          <figcaption>11 cm: danger zone, red light, continuous tone.</figcaption>
+        </figure>
+        <figure>
+          <img src="screenshots/gui-manual.png" alt="ParkSense window in MANUAL mode with the yellow light chosen by the user and an error line in red in the log." width="1226" height="783" loading="lazy">
+          <figcaption>MANUAL mode: the user picked yellow and buzzer on. The log shows the Arduino rejecting <code>SET_LIGHT:BLUE</code>.</figcaption>
+        </figure>
+        <figure>
+          <img src="screenshots/gui-auto-safe.png" alt="ParkSense window at 70 cm: green light and SAFE badge." width="1226" height="783" loading="lazy">
+          <figcaption>70 cm: safe, green light, buzzer silent.</figcaption>
+        </figure>
+      </div>
+      <h3>Connected to the simulation on wokwi.com</h3>
+      <p>The wokwi.com website cannot pass its simulated serial port to a program on the PC. The app therefore starts a tiny HTTP server on <code>127.0.0.1:4001</code>. A one-line <em>bridge</em> pasted into the Wokwi tab relays the page's Serial Monitor in both directions. Every message still passes through the Arduino's serial port, with the same protocol as over USB, and the sketch is unchanged.</p>
+      <div class="shots">
+        <figure>
+          <img src="images/wokwi-bridge-red.png" alt="wokwi.com running the ParkSense sketch: the red LED is lit, the serial monitor shows MODE:MANUAL, LIGHT:RED and ACK:SET_LIGHT, and a blue badge reads ParkSense bridge: connected." width="1378" height="802" loading="lazy">
+          <figcaption>wokwi.com, no account: the red LED was switched on by the Java app. The serial monitor shows the Arduino's replies; the blue badge is the bridge.</figcaption>
+        </figure>
+        <figure>
+          <img src="screenshots/gui-wokwi-manual.png" alt="ParkSense window connected to the wokwi.com bridge, MANUAL mode with the red light, 120 cm, round-trip 37 ms." width="1226" height="783" loading="lazy">
+          <figcaption>The same moment in the app: MANUAL, red, distance 120 cm from the simulated sensor, round trip 37 ms.</figcaption>
+        </figure>
+      </div>
+      <h3>Controls</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Control</th><th>Sends</th></tr></thead>
+          <tbody>
+            <tr><td>AUTO / MANUAL toggle</td><td><code>SET_MODE:AUTO</code>, <code>SET_MODE:MANUAL</code></td></tr>
+            <tr><td>Red / Yellow / Green / Off (MANUAL only)</td><td><code>SET_LIGHT:RED</code> … <code>SET_LIGHT:OFF</code></td></tr>
+            <tr><td>Buzzer ON / OFF (MANUAL only)</td><td><code>SET_BUZZER:ON</code>, <code>SET_BUZZER:OFF</code></td></tr>
+            <tr><td>Mute buzzer in AUTO mode</td><td><code>SET_MUTE:ON</code>, <code>SET_MUTE:OFF</code></td></tr>
+            <tr><td>Caution / danger spinners + Apply</td><td><code>SET_WARN:&lt;cm&gt;</code>, <code>SET_DANGER:&lt;cm&gt;</code></td></tr>
+            <tr><td>Run demo scenario</td><td>a timed sequence of all the commands above</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>The GUI never assumes a command worked. A button press only sends the command. The traffic light drawing, toggles and labels change when the Arduino reports the new state, so the screen always matches the hardware.</p>
+    </section>
+
+    <section id="protocol" class="wide">
+      <h2><span class="bay">6</span>Serial protocol</h2>
+      <p>115200 baud, one plain-text message per line, <code>KEY:VALUE</code>. Commands from Java are verbs (<code>SET_…</code>, <code>GET_…</code>, <code>PING</code>). Messages from the Arduino are nouns (<code>DIST</code>, <code>ZONE</code>, <code>LIGHT</code> …), so the two directions can never be mixed up. Full reference: <a href="https://github.com/AGHA317/parksense/blob/main/docs/protocol.md">docs/protocol.md</a>.</p>
+      <h3>Java &rarr; Arduino</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Command</th><th>Values</th><th>Reply</th></tr></thead>
+          <tbody>
+            <tr><td><code>PING</code></td><td>–</td><td><code>PONG:&lt;uptime ms&gt;</code>, heartbeat every 2 s</td></tr>
+            <tr><td><code>GET_STATE</code></td><td>–</td><td>full state dump; sent right after connecting</td></tr>
+            <tr><td><code>SET_MODE</code></td><td><code>AUTO</code> | <code>MANUAL</code></td><td><code>MODE:…</code>, <code>ACK:SET_MODE</code></td></tr>
+            <tr><td><code>SET_LIGHT</code></td><td><code>RED</code> | <code>YELLOW</code> | <code>GREEN</code> | <code>OFF</code></td><td><code>LIGHT:…</code>, <code>ACK</code>; <code>ERR:NOT_MANUAL</code> in AUTO</td></tr>
+            <tr><td><code>SET_BUZZER</code></td><td><code>ON</code> | <code>OFF</code></td><td><code>BUZZER:…</code>, <code>ACK</code>; MANUAL only</td></tr>
+            <tr><td><code>SET_MUTE</code></td><td><code>ON</code> | <code>OFF</code></td><td><code>MUTE:…</code>, <code>ACK</code></td></tr>
+            <tr><td><code>SET_WARN</code>, <code>SET_DANGER</code></td><td>cm</td><td><code>WARN:…</code> / <code>DANGER:…</code>, <code>ACK</code>, or <code>ERR:OUT_OF_RANGE</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <h3>Arduino &rarr; Java</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Message</th><th>Meaning</th></tr></thead>
+          <tbody>
+            <tr><td><code>DIST:42</code>, <code>DIST:NONE</code></td><td>distance in cm, 5 times a second; <code>NONE</code> = no echo</td></tr>
+            <tr><td><code>ZONE:SAFE|CAUTION|DANGER|NONE</code></td><td>sent when the zone changes</td></tr>
+            <tr><td><code>LIGHT:…</code>, <code>BUZZER:…</code>, <code>MODE:…</code>, <code>MUTE:…</code></td><td>sent when that output or setting changes</td></tr>
+            <tr><td><code>STATUS:READY</code>, <code>STATUS:HOST_TIMEOUT</code></td><td>booted; GUI silent for 10 s in MANUAL, so back to AUTO</td></tr>
+            <tr><td><code>ACK:&lt;cmd&gt;</code>, <code>ERR:&lt;code&gt;</code></td><td>command accepted / rejected (<code>UNKNOWN_CMD</code>, <code>BAD_VALUE</code>, <code>NOT_MANUAL</code>, <code>OUT_OF_RANGE</code>, <code>TOO_LONG</code>)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <h3>Sample exchange (captured on wokwi.com)</h3>
+<pre><span class="in">&lt;- STATUS:READY</span>
+<span class="in">&lt;- ZONE:SAFE</span>
+<span class="in">&lt;- LIGHT:GREEN</span>
+<span class="in">&lt;- DIST:120</span>
+<span class="out">-&gt; SET_LIGHT:RED</span>
+<span class="err">&lt;- ERR:NOT_MANUAL</span>        <span class="note">AUTO mode owns the light</span>
+<span class="out">-&gt; SET_MODE:MANUAL</span>
+<span class="in">&lt;- MODE:MANUAL</span>
+<span class="in">&lt;- ACK:SET_MODE</span>
+<span class="out">-&gt; SET_LIGHT:RED</span>
+<span class="in">&lt;- LIGHT:RED</span>
+<span class="in">&lt;- ACK:SET_LIGHT</span>
+<span class="out">-&gt; SET_WARN:3</span>
+<span class="err">&lt;- ERR:OUT_OF_RANGE</span>      <span class="note">warn must be at least danger + 5</span>
+<span class="out">-&gt; PING</span>
+<span class="in">&lt;- PONG:6886</span></pre>
+    </section>
+
+    <section id="implementation">
+      <h2><span class="bay">7</span>Implementation notes</h2>
+      <h3>Arduino sketch</h3>
+      <ul>
+        <li><strong>Non-blocking.</strong> <code>loop()</code> has no <code>delay()</code>. Measuring (every 100 ms), reporting (200 ms), the beep pattern and the watchdog each run on their own <code>millis()</code> timer. <code>pulseIn()</code> has a 25 ms timeout, so a missing echo cannot freeze the board.</li>
+        <li><strong>Stable readings.</strong> A median of the last 3 samples removes single-sample spikes, common with ultrasonic sensors.</li>
+        <li><strong>Safe input handling.</strong> Commands go into a fixed 32-byte buffer. Overlong lines are discarded with <code>ERR:TOO_LONG</code>, and every value is validated.</li>
+        <li><strong>Fail-safe.</strong> If the PC goes silent for 10 s while in MANUAL, the Arduino returns to AUTO, so the light can never be stuck showing a wrong colour.</li>
+        <li><strong>Noise-proof input.</strong> The protocol is printable ASCII, so any other byte is ignored. This matters at start-up, when line noise can arrive before the first command.</li>
+      </ul>
+      <h3>Java application</h3>
+      <p>Code is split into GUI, communication and application logic, as the handbook requires:</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Package</th><th>Responsibility</th></tr></thead>
+          <tbody>
+            <tr><td><code>ui</code></td><td>Swing window and the two custom-drawn views (traffic light, chart). Presentation only.</td></tr>
+            <tr><td><code>app</code></td><td><code>ParkSenseController</code>: connect/disconnect off the Swing thread, heartbeat, round-trip time, "no data" detection, auto-reconnect; the demo scenario.</td></tr>
+            <tr><td><code>protocol</code></td><td>Parsing (<code>Message</code>), building and validating commands (<code>Commands</code>), the device model (<code>DeviceState</code>).</td></tr>
+            <tr><td><code>transport</code></td><td>One <code>Transport</code> interface with three implementations: the wokwi.com bridge (a local HTTP server that answers only wokwi.com pages), USB serial (jSerialComm), and the built-in simulator.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Serial bytes arrive in random chunks (<code>"DI"</code>, <code>"ST:4"</code>, <code>"2\r\n"</code>), so a <code>LineAssembler</code> buffers until a newline. Reader threads never touch Swing: every event is passed to the event thread with <code>SwingUtilities.invokeLater</code>.</p>
+      <h3>Error handling</h3>
+      <ul>
+        <li>Wrong or busy port: a clear message, for example that the Arduino IDE Serial Monitor may still be holding the port.</li>
+        <li>Cable pulled or simulator stopped: detected, status turns to RECONNECTING, and the app retries every 3 s.</li>
+        <li>Port opened but nothing arrives (wrong port, sketch not uploaded): reported after 3 s.</li>
+        <li>Invalid values are stopped in the GUI before sending. <code>ERR:</code> replies are shown in red with an explanation.</li>
+      </ul>
+      <h3>Testing</h3>
+      <p>A dependency-free test suite (<code>build.ps1 test</code>) runs 75 checks: parsing, chunked input, threshold rules, the simulator's zone logic, error codes and watchdog, the wokwi.com bridge's HTTP endpoints and origin check, and a full GUI-controller round trip.</p>
+      <p>The complete chain was also tested live: Chrome on wokwi.com, the bridge, and the Java app. The test was repeated several times, and every command was confirmed by the simulated Arduino, with a round trip of about 40–50 ms.</p>
+    </section>
+
+    <section id="results">
+      <h2><span class="bay">8</span>Results</h2>
+      <ul>
+        <li>The sketch compiles for the Uno (19% flash, 25% RAM) and runs on wokwi.com: zones, lights, buzzer, all commands and every error code behave as specified.</li>
+        <li>The Java app controls the simulated Arduino on wokwi.com through the bridge, with no Wokwi account. Round trip (<code>PING</code>/<code>PONG</code>) is about 20–50 ms. The same app also connects to a USB COM port or the built-in simulator.</li>
+        <li>The live test found two firmware bugs, both now fixed. (1) <code>loop()</code> read <code>millis()</code> before handling commands, so <code>now - lastHostMs</code> could wrap to a huge unsigned number and fire a false <code>HOST_TIMEOUT</code>. (2) Noise bytes at start-up made the first command fail.</li>
+        <li>Distance resolution is 1 cm; the GUI updates 5 times a second.</li>
+        <li>Disconnects and reconnects are handled without restarting the app.</li>
+        <li>All 75 automated checks pass.</li>
+      </ul>
+    </section>
+
+    <section id="reflection">
+      <h2><span class="bay">9</span>Reflection</h2>
+      <h3>What was difficult</h3>
+      <ul>
+        <li>Getting the serial link reliable: messages split across reads, the Uno resetting when the port opens, and, without a Wokwi account, finding a way to reach the browser simulation at all (the Serial Monitor bridge).</li>
+        <li>Keeping the Arduino responsive while beeping and measuring at the same time, without <code>delay()</code>.</li>
+        <li>Deciding who owns the outputs: AUTO and MANUAL needed clear rules (<code>ERR:NOT_MANUAL</code>) and a fail-safe.</li>
+      </ul>
+      <h3>What I learned</h3>
+      <ul>
+        <li>Designing a small protocol first made both sides easier to write and debug.</li>
+        <li>Separating GUI, logic and transport meant one GUI works with real hardware, wokwi.com and a simulator. Adding the bridge was one new class.</li>
+        <li>Swing threading: background reading, UI updates only on the event thread.</li>
+      </ul>
+      <h3>What could be improved</h3>
+      <ul>
+        <li>Save thresholds in the Arduino's EEPROM so they survive a reset.</li>
+        <li>Temperature compensation for the speed of sound.</li>
+        <li>A second sensor for wider coverage, or an LCD on the wall for the driver.</li>
+      </ul>
+    </section>
+  </main>
+</div>
+
+<footer>
+  <div>ParkSense, course paper for Course projects 2: Java. Report published with GitHub Pages from the <code>/docs</code> folder.</div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 470" font-family="Barlow, Arial, sans-serif" role="img" aria-labelledby="t d">
+  <title id="t">ParkSense wiring diagram</title>
+  <desc id="d">Arduino Uno: D5, D6, D7 to the traffic light module G, Y, R; D8 to the passive buzzer signal; D9 to HC-SR04 TRIG; D10 to ECHO. All modules share the Arduino 5V and GND rails.</desc>
+  <rect width="700" height="470" fill="#ffffff"/>
+
+  <!-- power rails -->
+  <g stroke-width="3" fill="none">
+    <path d="M60 30 H660" stroke="#C8312B"/>
+    <path d="M40 55 H660" stroke="#23272E"/>
+  </g>
+  <g font-size="13" font-weight="700">
+    <text x="666" y="34" fill="#C8312B">5V</text>
+    <text x="666" y="59" fill="#23272E">GND</text>
+  </g>
+
+  <!-- module power drops -->
+  <g stroke-width="2.5" fill="none">
+    <path d="M150 55 V100" stroke="#23272E"/>
+    <path d="M375 30 V100" stroke="#C8312B"/>
+    <path d="M425 55 V100" stroke="#23272E"/>
+    <path d="M490 30 V100" stroke="#C8312B"/>
+    <path d="M620 55 V100" stroke="#23272E"/>
+  </g>
+
+  <!-- traffic light module -->
+  <rect x="130" y="100" width="200" height="100" rx="8" fill="#F4F5F6" stroke="#23272E" stroke-width="2"/>
+  <text x="240" y="126" font-size="15" font-weight="700" text-anchor="middle" fill="#23272E">Traffic light KS6008</text>
+  <circle cx="200" cy="155" r="13" fill="#2E8B57"/>
+  <circle cx="240" cy="155" r="13" fill="#F2B705"/>
+  <circle cx="280" cy="155" r="13" fill="#C8312B"/>
+  <g font-size="12" fill="#55606E" text-anchor="middle">
+    <text x="172" y="92">GND</text><text x="200" y="192">G</text><text x="240" y="192">Y</text><text x="280" y="192">R</text>
+  </g>
+
+  <!-- buzzer module -->
+  <rect x="355" y="100" width="90" height="100" rx="8" fill="#F4F5F6" stroke="#23272E" stroke-width="2"/>
+  <text x="400" y="132" font-size="15" font-weight="700" text-anchor="middle" fill="#23272E">Buzzer</text>
+  <text x="400" y="150" font-size="12" text-anchor="middle" fill="#55606E">KS0019</text>
+  <g font-size="12" fill="#55606E" text-anchor="middle">
+    <text x="375" y="116">V</text><text x="425" y="116">G</text><text x="400" y="192">S</text>
+  </g>
+
+  <!-- ultrasonic module -->
+  <rect x="470" y="100" width="170" height="100" rx="8" fill="#F4F5F6" stroke="#23272E" stroke-width="2"/>
+  <text x="555" y="132" font-size="15" font-weight="700" text-anchor="middle" fill="#23272E">HC-SR04 KS0328</text>
+  <circle cx="525" cy="158" r="14" fill="#9AA3AD"/><circle cx="585" cy="158" r="14" fill="#9AA3AD"/>
+  <g font-size="12" fill="#55606E" text-anchor="middle">
+    <text x="490" y="116">VCC</text><text x="620" y="116">GND</text><text x="520" y="192">TRIG</text><text x="565" y="192">ECHO</text>
+  </g>
+
+  <!-- signal wires: straight drops to the Arduino header -->
+  <g stroke-width="3" fill="none">
+    <path d="M200 200 V300" stroke="#2E8B57"/>
+    <path d="M240 200 V300" stroke="#C99700"/>
+    <path d="M280 200 V300" stroke="#C8312B"/>
+    <path d="M400 200 V300" stroke="#6B3FA0"/>
+    <path d="M520 200 V300" stroke="#E07A1F"/>
+    <path d="M565 200 V300" stroke="#1E88E5"/>
+  </g>
+
+  <!-- Arduino -->
+  <rect x="130" y="300" width="510" height="120" rx="10" fill="#1F4FA3"/>
+  <g font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">
+    <text x="200" y="320">D5</text><text x="240" y="320">D6</text><text x="280" y="320">D7</text>
+    <text x="400" y="320">D8</text><text x="520" y="320">D9</text><text x="565" y="320">D10</text>
+  </g>
+  <text x="385" y="370" font-size="24" font-weight="700" text-anchor="middle" fill="#ffffff">Arduino Uno R3</text>
+  <text x="385" y="395" font-size="13" text-anchor="middle" fill="#CFDAF0">KS0001, USB to the PC running the Java app</text>
+  <g font-size="12" font-weight="700" fill="#ffffff">
+    <text x="138" y="378">5V</text><text x="138" y="405">GND</text>
+  </g>
+
+  <!-- Arduino power to rails -->
+  <g stroke-width="3" fill="none">
+    <path d="M130 374 H60 V30" stroke="#C8312B"/>
+    <path d="M130 401 H40 V55" stroke="#23272E"/>
+  </g>
+
+  <text x="40" y="450" font-size="13" fill="#55606E">In Wokwi the KS6008 module is replaced by three LEDs with 220 Ω resistors on D5, D6, D7.</text>
+</svg>
