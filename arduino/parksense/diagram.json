@@ -1,0 +1,185 @@
+{
+  "version": 1,
+  "author": "Abdulmalik Agha",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "wokwi-arduino-uno",
+      "id": "uno",
+      "top": 0,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-hc-sr04",
+      "id": "sonar",
+      "top": -170,
+      "left": 20,
+      "attrs": {
+        "distance": "120"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "ledRed",
+      "top": -110,
+      "left": 250,
+      "attrs": {
+        "color": "red",
+        "label": "R"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "ledYellow",
+      "top": -110,
+      "left": 290,
+      "attrs": {
+        "color": "yellow",
+        "label": "Y"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "ledGreen",
+      "top": -110,
+      "left": 330,
+      "attrs": {
+        "color": "limegreen",
+        "label": "G"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "rRed",
+      "top": -25,
+      "left": 240,
+      "rotate": 90,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "rYellow",
+      "top": -25,
+      "left": 280,
+      "rotate": 90,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "rGreen",
+      "top": -25,
+      "left": 320,
+      "rotate": 90,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-buzzer",
+      "id": "buzzer",
+      "top": -130,
+      "left": 380,
+      "attrs": {
+        "volume": "0.2"
+      }
+    }
+  ],
+  "connections": [
+    [
+      "sonar:VCC",
+      "uno:5V",
+      "red",
+      []
+    ],
+    [
+      "sonar:GND",
+      "uno:GND.2",
+      "black",
+      []
+    ],
+    [
+      "sonar:TRIG",
+      "uno:9",
+      "orange",
+      []
+    ],
+    [
+      "sonar:ECHO",
+      "uno:10",
+      "purple",
+      []
+    ],
+    [
+      "uno:7",
+      "rRed:2",
+      "red",
+      []
+    ],
+    [
+      "rRed:1",
+      "ledRed:A",
+      "red",
+      []
+    ],
+    [
+      "uno:6",
+      "rYellow:2",
+      "gold",
+      []
+    ],
+    [
+      "rYellow:1",
+      "ledYellow:A",
+      "gold",
+      []
+    ],
+    [
+      "uno:5",
+      "rGreen:2",
+      "green",
+      []
+    ],
+    [
+      "rGreen:1",
+      "ledGreen:A",
+      "green",
+      []
+    ],
+    [
+      "ledRed:C",
+      "uno:GND.1",
+      "black",
+      []
+    ],
+    [
+      "ledYellow:C",
+      "uno:GND.1",
+      "black",
+      []
+    ],
+    [
+      "ledGreen:C",
+      "uno:GND.1",
+      "black",
+      []
+    ],
+    [
+      "uno:8",
+      "buzzer:2",
+      "blue",
+      []
+    ],
+    [
+      "buzzer:1",
+      "uno:GND.1",
+      "black",
+      []
+    ]
+  ],
+  "dependencies": {}
+}
